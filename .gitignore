@@ -1,0 +1,6 @@
+builddir/
+.vscode/
+subprojects/asio-1.38.2/
+subprojects/glaze/
+subprojects/packagecache/
+subprojects/.wraplock\n

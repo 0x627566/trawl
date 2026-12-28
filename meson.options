@@ -1,0 +1,6 @@
+option(
+    'build_mode',
+    type: 'boolean',
+    value: false,
+    description: 'Build for installation (installs binary and data files) instead of local development',
+)

@@ -1,0 +1,5 @@
+#pragma once
+namespace trawl {
+  inline constexpr const char *trawl_version{"@version@"};
+  inline constexpr const char *port_services{"@port_services@"};
+} // namespace trawl
