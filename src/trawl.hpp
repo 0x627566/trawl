@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cli/parse.hpp"
+#include "cli/finalize.hpp"
 #include "config.hpp"
 #include "ports/services.hpp"
 #include "runtime/cancellation.hpp"
@@ -23,14 +24,12 @@ namespace trawl {
         cancellation_manager c_manager;
         signal_handler signal(ctx);
         signal.start([&](int) { c_manager.stop(); });
-
-        std::span<char const *> args(argv + 1,
-                                     static_cast<std::size_t>(argc - 1));
+        std::span<char const *> args(argv + 1, static_cast<std::size_t>(argc - 1));
         if (auto err = cli::parse(args); !err) {
           std::println("{}", err.error());
           return 1;
         }
-
+        cli::finalize();
         p_loader = std::make_unique<ports::services>();
         if (auto err = p_loader->load(port_services); !err) {
           std::println("{}", err.error());
@@ -46,14 +45,15 @@ namespace trawl {
         t_source = std::make_unique<target::target_source>(c_manager.get_token());
         s_engin = std::make_unique<scan::engine>(c_manager.get_token(), t_source.get(), *sl, *p_loader);
 
-        asio::co_spawn(ctx,
-                       [&]() -> asio::awaitable<void> {
-                         co_await t_source->init(opts.targets);
-                         co_await s_engin->run();
-                         signal.stop();
-                         ctx.stop();
-                       },
-                       [](std::exception_ptr) {});
+        asio::co_spawn(
+            ctx,
+            [&]() -> asio::awaitable<void> {
+              co_await t_source->init(opts.targets);
+              co_await s_engin->run();
+              signal.stop();
+              ctx.stop();
+            },
+            [](std::exception_ptr) {});
 
         ctx.run();
         return 0;

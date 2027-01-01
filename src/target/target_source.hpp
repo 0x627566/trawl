@@ -3,6 +3,7 @@
 #include "net/resolver.hpp"
 #include "runtime/completion_guard.hpp"
 #include "target.hpp"
+#include "target_discovery.hpp"
 #include <asio/awaitable.hpp>
 #include <memory>
 #include <optional>
@@ -14,7 +15,7 @@
 namespace trawl::target {
   class target_source {
     public:
-      target_source(std::stop_token s) : stop(std::move(s)) {  }
+      target_source(std::stop_token s) : stop(std::move(s)), discovery(stop) {  }
       [[nodiscard]] auto init(std::span<const std::string> targets) -> asio::awaitable<void> {
         auto executor = co_await asio::this_coro::executor;
         completion_guard guard(executor, 0);
@@ -52,12 +53,15 @@ namespace trawl::target {
         if (targets.empty()) {
           co_return std::nullopt;
         }
+
+        co_await discovery.discover_batch(targets);
         co_return std::move(targets);
       }
       ~target_source() = default;
 
     private:
       std::stop_token stop;
+      target_discovery discovery;
       std::queue<net::net_block> blocks;
       net::resolver resolver;
       auto rsolve(std::string host_name) -> asio::awaitable<void> {

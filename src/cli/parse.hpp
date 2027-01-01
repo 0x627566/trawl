@@ -1,10 +1,16 @@
 #pragma once
 #include "help.hpp"
 #include "options.hpp"
+#include "ports/parser.hpp"
+#include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <format>
 #include <span>
 #include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 namespace trawl::cli {
   [[nodiscard]] inline auto extract_next_arg(std::size_t &index, std::span<char const *> args, std::string_view flag_name)
       -> std::expected<std::string, std::string>;
@@ -42,6 +48,27 @@ namespace trawl::cli {
           opts.top_ports = std::stoull(val);
         } catch (...) {
           return std::unexpected(std::format("invalid value for --top-ports: {}", val));
+        }
+      } else if (arg == "-np") {
+        opts.skip_discovery = true;
+      } else if (arg == "-Pi") {
+        opts.p_flag |= ping_flag::icmp;
+      } else if (arg.starts_with("-Pt")) {
+        opts.p_flag |= ping_flag::tcp;
+        std::string_view spec = std::string_view(arg).substr(3);
+        if (spec.empty() && index + 1 < args.size()) {
+          std::string_view next{args[index + 1]};
+          if (!next.empty() && next[0] != '-' && next[0] >= '0' && next[0] <= '9') {
+            ++index;
+            spec = next;
+          }
+        }
+        if (!spec.empty()) {
+          auto parsed = ports::parse_ports(spec);
+          if (!parsed) {
+            return std::unexpected(std::format("invalid value for -Pt: {}", parsed.error()));
+          }
+          opts.discover_tcp_ports = std::move(*parsed);
         }
       } else if (arg == "-sT") {
         opts.s_flags |= scan_flag::connect;
